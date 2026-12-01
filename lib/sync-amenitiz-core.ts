@@ -104,6 +104,14 @@ const TRANSFERENCIAS_ANUNCIO: Array<{
   // esta regra um sync de qualquer mês anterior moveria também o histórico
   // inteiro do Vision 1605 para o 806. Histórico corrigido pela migration 048.
   { empNome: 'SAINT MORITZ', aptNum: '806', inicioNovoImovel: '2026-09-29', antigo: { empNome: 'VISION', aptNum: '1605' } },
+  // Quarto 067f1b17: era o "Vision 1315" (sub) e foi renomeado "Ramada 1017" na
+  // Amenitiz. O RAMADA 1017 só começou no check-in de 01/12/2026 (primeira
+  // reserva cobrada como "Hotel Ramada - 1017", booking 8944011725; a de 22/10
+  // ainda cobra "Hotel Vision 1315" — prints enviados pelo usuário em
+  // 01/12/2026). Sem esta regra, qualquer sync de mês anterior (o diário cobre
+  // o mês corrente + 2) leva o histórico do Vision 1315 para o portal do
+  // proprietário do Ramada 1017, porque a API devolve o nome ATUAL do quarto.
+  { empNome: 'RAMADA', aptNum: '1017', inicioNovoImovel: '2026-12-01', antigo: { empNome: 'VISION', aptNum: '1315' } },
 ]
 
 // Unidades que a Amenitiz anuncia separadas mas que no sistema são UM único
