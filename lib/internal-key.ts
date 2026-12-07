@@ -37,6 +37,19 @@ export function temChaveInterna(request: NextRequest): boolean {
 }
 
 /**
+ * A requisição traz a chave da ponte do CRM (header x-crm-amenitiz-key)?
+ * Chave própria, separada da interna: só abre a leitura de vaga e diária da
+ * Amenitiz (app/api/amenitiz-ponte) e pode ser trocada sem mexer nos crons nem
+ * no MCP. Fica no servidor do CRM, fora desta aplicação.
+ */
+export function temChaveDaPonteDoCrm(request: NextRequest): boolean {
+  return segredoConfere(
+    request.headers.get('x-crm-amenitiz-key'),
+    process.env.CRM_AMENITIZ_PONTE_KEY
+  )
+}
+
+/**
  * A requisição é um disparo de cron autorizado?
  * Aceita `Authorization: Bearer <CRON_SECRET>` ou a chave interna.
  */
