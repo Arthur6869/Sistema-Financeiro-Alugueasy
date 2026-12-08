@@ -11,8 +11,10 @@
 -- saída é em 15/11 e em 01/12. A competência é novembro nas duas (mês do
 -- check-in, mesma regra do sync).
 --
--- Taxa de reserva direta AlugEasy: 10% (LINK 204 é adm) → líquido R$ 3.600
--- cada, R$ 7.200 no mês.
+-- Sem taxa AlugEasy: reserva que vem de bloqueio não paga os 10% (regra do
+-- usuário, 07/12/2026) → líquido = bruto = R$ 4.000 cada, R$ 8.000 no mês.
+-- A 1ª aplicação (mesmo dia) gravou 10% / R$ 3.600 / diária R$ 7.200. O
+-- ON CONFLICT abaixo e o UPDATE da diária levam ao estado final.
 --
 -- A diária de nov/2026 é mantida pelo sync a partir do commit que soma
 -- lançamentos manuais (LANCAMENTOS_MANUAIS_DESDE em lib/sync-amenitiz-core.ts).
@@ -36,7 +38,7 @@ SELECT v.booking_id,
            AND booking_id NOT LIKE 'manual%' LIMIT 1),
        'confirmed', 'manual', 'Alugueasy',
        v.checkin, v.checkout, '204', 'Link Noroeste - 204',
-       4000.00, 0.10, 3600.00,
+       4000.00, 0, 4000.00,
        'Reserva direta AlugEasy — bloqueio "4.000"',
        11, 2026,
        '60c336ad-cecc-423e-8864-281fb09149a7',  -- LINK 204
@@ -46,14 +48,19 @@ SELECT v.booking_id,
          'criado_em', '2026-12-07'
        )
 FROM (VALUES
-  ('manual-link204-01nov2026', DATE '2026-11-01', DATE '2026-11-15', 'bloqueio Amenitiz "4.000" 01-14/11/2026 (hóspede não confirmou a reserva, mas se hospedou)'),
-  ('manual-link204-15nov2026', DATE '2026-11-15', DATE '2026-12-01', 'bloqueio Amenitiz "4.000" 15-30/11/2026 (hóspede não confirmou a reserva, mas se hospedou)')
+  ('manual-link204-01nov2026', DATE '2026-11-01', DATE '2026-11-15', 'bloqueio Amenitiz "4.000" 01-14/11/2026 (hóspede não confirmou a reserva, mas se hospedou; sem taxa AlugEasy)'),
+  ('manual-link204-15nov2026', DATE '2026-11-15', DATE '2026-12-01', 'bloqueio Amenitiz "4.000" 15-30/11/2026 (hóspede não confirmou a reserva, mas se hospedou; sem taxa AlugEasy)')
 ) AS v(booking_id, checkin, checkout, motivo)
-ON CONFLICT (booking_id) DO NOTHING;
+ON CONFLICT (booking_id) DO UPDATE
+  SET taxa_aplicada = EXCLUDED.taxa_aplicada, valor_liquido = EXCLUDED.valor_liquido;
 
--- Diária de nov/2026 só se ainda não existir (depois do deploy, quem mantém é o sync).
+-- Diária de nov/2026 (depois do deploy, quem mantém é o sync).
+UPDATE diarias SET valor = 8000.00
+ WHERE apartamento_id = '60c336ad-cecc-423e-8864-281fb09149a7'
+   AND data = DATE '2026-11-01' AND valor = 7200.00;
+
 INSERT INTO diarias (apartamento_id, data, valor, tipo_gestao)
-SELECT '60c336ad-cecc-423e-8864-281fb09149a7', DATE '2026-11-01', 7200.00, 'adm'
+SELECT '60c336ad-cecc-423e-8864-281fb09149a7', DATE '2026-11-01', 8000.00, 'adm'
 WHERE NOT EXISTS (
   SELECT 1 FROM diarias
    WHERE apartamento_id = '60c336ad-cecc-423e-8864-281fb09149a7'
@@ -69,4 +76,4 @@ WHERE NOT EXISTS (
 -- Rollback (se necessário):
 -- DELETE FROM amenitiz_reservas WHERE booking_id IN ('manual-link204-01nov2026', 'manual-link204-15nov2026');
 -- DELETE FROM diarias
---  WHERE apartamento_id = '60c336ad-cecc-423e-8864-281fb09149a7' AND data = '2026-11-01' AND valor = 7200.00;
+--  WHERE apartamento_id = '60c336ad-cecc-423e-8864-281fb09149a7' AND data = '2026-11-01' AND valor = 8000.00;
