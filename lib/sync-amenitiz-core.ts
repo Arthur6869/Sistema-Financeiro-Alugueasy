@@ -47,6 +47,8 @@ const AMENITIZ_EMP_MAP: Array<[pfx: string, dbNome: string]> = [
   ['FUSION',          'FUSION'],
   ['RAMADA',          'RAMADA'],
   ['VISION',          'VISION'],
+  // Cadastrado em 08/12/2026 como "Self Design" (o sync compara em maiúsculas).
+  ['SELF DESIGN',     'SELF DESIGN'],
   ['EASY',            'EASY'],
   ['AMAZE',           'AMAZE'],
   ['AB',              'ATHOS'],
@@ -94,6 +96,20 @@ const TRANSFERENCIAS_ANUNCIO: Array<{
   // regra de FK nula (entrada abaixo, mesma regra acima com a chave por nome).
   { empNome: 'VISION',  aptNum: 'room:e4a90e7d', inicioNovoImovel: '2026-09-16', antigo: { empNome: 'ASA SUL', aptNum: '104' } },
   { empNome: 'ASA SUL', aptNum: '104',           inicioNovoImovel: '2026-05-16', antigo: null },
+  // Terceira troca do quarto e4a90e7d (continua "Vision ", nº 1016; o tipo de
+  // quarto virou "Self Design 118" na Amenitiz): a partir do check-in de
+  // 05/12/2026 ele opera o SELF DESIGN 118 (adm), cadastrado pelo usuário em
+  // 08/12/2026. 1ª reserva = booking 5313185492 (05–07/12, cobrada como "Self
+  // Design 118"); a última do VISION 1016 foi 17–18/10/2026. O room id passa
+  // do ASA SUL 104 para o SELF DESIGN 118 SÓ DEPOIS do deploy desta regra —
+  // antes dela, o room id no Self Design levaria out/2026 do Vision para o
+  // portal do proprietário novo. Cadeia: SELF DESIGN 118 (≥ 05/12) ← VISION
+  // 1016 (≥ 16/09) ← ASA SUL 104 (≥ 16/05) ← sem imóvel. A chave '118' cobre o
+  // quarto ser renomeado "Self Design 118"; o elo VISION::1016 usa a chave por
+  // nome (a de 'room:e4a90e7d' acima só valeria com o room id no Vision).
+  { empNome: 'SELF DESIGN', aptNum: 'room:e4a90e7d', inicioNovoImovel: '2026-12-05', antigo: { empNome: 'VISION', aptNum: '1016' } },
+  { empNome: 'SELF DESIGN', aptNum: '118',           inicioNovoImovel: '2026-12-05', antigo: { empNome: 'VISION', aptNum: '1016' } },
+  { empNome: 'VISION',      aptNum: '1016',          inicioNovoImovel: '2026-09-16', antigo: { empNome: 'ASA SUL', aptNum: '104' } },
   // Quarto c0d1aa38: era o "Vision 1605" (sub) até o check-in de 30/06/2026 e
   // foi renomeado "SM 806" na Amenitiz. O SAINT MORITZ 806 só começou a operar
   // no check-in de 29/09/2026 (primeira reserva do calendário "Hotel Saint
@@ -112,6 +128,17 @@ const TRANSFERENCIAS_ANUNCIO: Array<{
   // o mês corrente + 2) leva o histórico do Vision 1315 para o portal do
   // proprietário do Ramada 1017, porque a API devolve o nome ATUAL do quarto.
   { empNome: 'RAMADA', aptNum: '1017', inicioNovoImovel: '2026-12-01', antigo: { empNome: 'VISION', aptNum: '1315' } },
+  // Quarto f0caa1ec: era o anúncio do BRISAS D137 (adm, nome "Brisas do Lago -
+  // Apartamento de 1 Quarto com Vista do Lago 2") e foi renomeado "AB 11". O
+  // ATHOS 11 (sub) foi cadastrado em 01/12/2026 a pedido do usuário. Última
+  // estadia do D137: 16–19/10/2026; 1ª do AB 11: check-in 10/11/2026 (sem
+  // reserva entre as duas). Out/2026 do D137 já foi aprovado.
+  { empNome: 'ATHOS', aptNum: '11', inicioNovoImovel: '2026-11-10', antigo: { empNome: 'BRISAS', aptNum: 'D137' } },
+  // Quarto 11a3fb95: era o "Easy 117" (adm) e foi renomeado "SM 1420". O
+  // SAINT MORITZ 1420 (adm 20%) foi cadastrado em 01/12/2026 a pedido do
+  // usuário. Última estadia do EASY 117: 06–07/10/2026; 1ª do SM 1420: check-in
+  // 24/11/2026 (sem reserva entre as duas). Set–out/2026 do EASY 117 já aprovados.
+  { empNome: 'SAINT MORITZ', aptNum: '1420', inicioNovoImovel: '2026-11-24', antigo: { empNome: 'EASY', aptNum: '117' } },
 ]
 
 // Unidades que a Amenitiz anuncia separadas mas que no sistema são UM único
