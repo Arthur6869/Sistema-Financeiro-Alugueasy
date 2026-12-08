@@ -212,6 +212,20 @@ const FATURAMENTO_MENSAL: Record<string, number> = {
   // 'EASY::117::6/2026': 5940.00,
 }
 
+// Lançamentos manuais: estadia que na Amenitiz existe só como BLOQUEIO com o
+// valor no nome (ex.: "4.000"), feito quando o hóspede não confirma a reserva
+// mas se hospeda mesmo assim. Bloqueio não vem na API, então a reserva é
+// gravada à mão em amenitiz_reservas com booking_id 'manual-…' e
+// raw_data.origem = 'lancamento_manual' (ver scripts/add-reservas-manuais-*).
+// O sync completo soma essas linhas nas diárias do mês do check-in. Sem isso,
+// o DELETE + INSERT de diárias (cron diário: mês corrente + 2 anteriores)
+// apagava o valor no dia seguinte, como aconteceu com os R$ 2.160 de maio/2026
+// do LINK 204. Calibração de painel (origem 'calibracao_fechamento') fica de fora.
+// Vigência pelo check-in: meses anteriores já foram fechados com o valor que
+// está no banco e não mudam se forem sincronizados de novo (decisão do usuário
+// em 07/12/2026: maio do LINK 204 fica como está).
+const LANCAMENTOS_MANUAIS_DESDE = '2026-11-01'
+
 function parseNomeQuarto(roomName: string): { dbEmpNome: string; aptNumero: string } | null {
   if (!roomName) return null
   const parts = roomName.trim().split(' - ')
@@ -648,6 +662,44 @@ export async function runAmenitizSync(
   // Bloco destrutivo — DELETE + re-INSERT de diárias e logs.
   // NUNCA executado em modo reservasOnly (botão do proprietário).
   if (!reservasOnly) {
+    // Lançamentos manuais do mês (LANCAMENTOS_MANUAIS_DESDE). Lidos ANTES do
+    // DELETE: se a leitura falhar, o sync para sem apagar as diárias.
+    if (dataFim >= LANCAMENTOS_MANUAIS_DESDE) {
+      const { data: manuais, error: manErr } = await supabase
+        .from('amenitiz_reservas')
+        .select('booking_id, apartamento_id, valor_bruto, valor_liquido')
+        .like('booking_id', 'manual-%')
+        .eq('raw_data->>origem', 'lancamento_manual')
+        .eq('status', 'confirmed')
+        .gte('checkin', dataInicio > LANCAMENTOS_MANUAIS_DESDE ? dataInicio : LANCAMENTOS_MANUAIS_DESDE)
+        .lte('checkin', dataFim)
+        .not('apartamento_id', 'is', null)
+      if (manErr) {
+        const msg = `Erro ao ler lançamentos manuais: ${manErr.message}`
+        if (syncLog?.id) {
+          await supabase.from('amenitiz_syncs').update({ status: 'erro', erro_mensagem: msg, updated_at: new Date().toISOString() }).eq('id', syncLog.id)
+        }
+        return { success: false, mes, ano, total_reservas: 0, faturamento_bruto: 0, faturamento_liquido: 0, apartamentos_sincronizados: 0, apts_nao_encontrados: naoEncontrados, error: msg }
+      }
+      // Com empFiltro, aptMapCompleto só tem os apartamentos do empreendimento
+      // — os demais não tiveram as diárias apagadas e ficam como estão.
+      const aptsDoRun = Object.entries(aptMapCompleto)
+      for (const m of manuais ?? []) {
+        const achado = aptsDoRun.find(([, info]) => info.id === m.apartamento_id)
+        if (!achado) continue
+        const [chaveApt, info] = achado
+        if (!porAptId[info.id]) {
+          porAptId[info.id] = { aptId: info.id, empNome: info.empNome, aptNum: chaveApt.split('::')[1], tipoGestao: info.tipoGestao, totalBruto: 0, totalLiquido: 0, countReservas: 0 }
+        }
+        porAptId[info.id].totalBruto   += Number(m.valor_bruto ?? 0)
+        porAptId[info.id].totalLiquido += Number(m.valor_liquido ?? 0)
+        porAptId[info.id].countReservas++
+        totalReservas++
+        totalBruto   += Number(m.valor_bruto ?? 0)
+        totalLiquido += Number(m.valor_liquido ?? 0)
+      }
+    }
+
     if (empFiltroNorm) {
       const aptIds = Object.values(aptMapCompleto).map(i => i.id)
       if (aptIds.length > 0) {

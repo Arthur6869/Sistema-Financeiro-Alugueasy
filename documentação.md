@@ -760,6 +760,24 @@ Armadilha: a API da Amenitiz devolve `booking_id` como **número** (a interface
 `AmenitizReserva` diz `string`) e o banco devolve text — todo Map/lookup por
 booking_id precisa de `String()` dos dois lados, senão nada casa.
 
+**Reserva que na Amenitiz é só bloqueio (07/12/2026).** Quando o hóspede não
+confirma a reserva mas se hospeda, a gestão bloqueia as datas na Amenitiz e
+põe o valor no nome do bloqueio (ex.: "4.000"). Bloqueio não vem na API de
+reservas: o sync não grava nada e o mês fica sem diária no portal. Nesse caso a
+reserva é gravada à mão em `amenitiz_reservas` com `booking_id` `manual-…`,
+`source` `manual`, `plataforma_normalizada` `Alugueasy`, taxa AlugEasy pelo
+`tipo_gestao` (10% adm, 0% sub) e `raw_data.origem = 'lancamento_manual'`
+(modelo: `scripts/add-reservas-manuais-link204-nov2026.ts`). O sync completo soma
+essas linhas na diária do mês do check-in (`LANCAMENTOS_MANUAIS_DESDE` em
+`lib/sync-amenitiz-core.ts`, check-in a partir de 01/11/2026). Antes disso, o
+DELETE + INSERT diário apagava qualquer ajuste feito à mão na diária: foi assim
+que maio/2026 do LINK 204 perdeu os R$ 2.160 da "reserva 2400" (mantido como
+está por decisão do usuário). Linhas com `origem = 'calibracao_fechamento'` são
+só para o painel e não entram na diária. Atenção: `DELETE /api/clear` do
+período também apaga essas linhas (ficam no snapshot do `audit_log`).
+Primeiro caso: LINK 204, novembro/2026, dois bloqueios "4.000" (01–14/11 e
+15–30/11), migration `050_reservas_manuais_link204_nov2026.sql`.
+
 ### Rotação de chaves Supabase (02/07/2026)
 
 As chaves **legadas** (JWT `anon` / `service_role`) foram **desabilitadas** — a
