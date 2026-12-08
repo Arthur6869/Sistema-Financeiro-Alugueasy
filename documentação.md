@@ -768,7 +768,9 @@ reserva é gravada à mão em `amenitiz_reservas` com `booking_id` `manual-…`,
 `source` `manual`, `plataforma_normalizada` `Alugueasy`, **sem taxa AlugEasy**
 (`taxa_aplicada` 0, líquido = valor do bloqueio — regra do usuário em
 07/12/2026, vale também para adm) e `raw_data.origem = 'lancamento_manual'`
-(modelo: `scripts/add-reservas-manuais-link204-nov2026.ts`). O sync completo soma
+— comando: `npx tsx scripts/lancar-bloqueio-manual.ts <EMPREENDIMENTO> <NUMERO>
+<checkin> <checkout> <valor>` (insere a reserva e soma o valor na diária do mês;
+idempotente). O sync completo soma
 essas linhas na diária do mês do check-in (`LANCAMENTOS_MANUAIS_DESDE` em
 `lib/sync-amenitiz-core.ts`, check-in a partir de 01/11/2026). Antes disso, o
 DELETE + INSERT diário apagava qualquer ajuste feito à mão na diária: foi assim
@@ -777,7 +779,8 @@ está por decisão do usuário). Linhas com `origem = 'calibracao_fechamento'` s
 só para o painel e não entram na diária. Atenção: `DELETE /api/clear` do
 período também apaga essas linhas (ficam no snapshot do `audit_log`).
 Primeiro caso: LINK 204, novembro/2026, dois bloqueios "4.000" (01–14/11 e
-15–30/11), migration `050_reservas_manuais_link204_nov2026.sql`.
+15–30/11), migration `050_reservas_manuais_link204_nov2026.sql`; depois mais um
+"4.000" de 01/12 a 05/12/2026 (`manual-link204-01dez2026`, lançado pelo comando).
 
 ### Rotação de chaves Supabase (02/07/2026)
 
