@@ -5,9 +5,12 @@
 // aplicação, na Vercel em São Paulo (gru1), chama a mesma API com o mesmo token sem bloqueio. A
 // rota app/api/amenitiz-ponte/[recurso] faz a chamada por aqui e devolve o JSON da Amenitiz.
 //
-// Só leitura de unidades, vaga, diária e restrições. Nunca /bookings: lá estão nome, telefone e
-// e-mail dos hóspedes. O hotel vem do ambiente daqui; parâmetro que o CRM mandar além de from/to
-// é ignorado. Sem imports, para o teste rodar direto no Node.
+// Só leitura de unidades, vaga, diária e restrições. Nunca /bookings por aqui: lá estão nome,
+// telefone e e-mail dos hóspedes. A única leitura de /bookings é a conferência da reserva do
+// próprio hóspede (app/api/amenitiz-ponte/reserva e lib/reserva-hospede.ts, 09/12/2026), que
+// filtra no servidor e devolve só a reserva cujo nome E telefone batem. O hotel vem do ambiente
+// daqui; parâmetro que o CRM mandar além de from/to é ignorado. Sem imports, para o teste rodar
+// direto no Node.
 
 export const RECURSOS_DA_PONTE = ['content', 'availabilities', 'prices', 'restrictions'] as const
 export type RecursoDaPonte = (typeof RECURSOS_DA_PONTE)[number]
