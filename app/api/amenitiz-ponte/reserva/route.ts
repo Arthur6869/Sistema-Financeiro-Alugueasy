@@ -5,7 +5,8 @@ import { janelasDeBusca, lerPedidoDeReserva, reservasDoHospede } from '@/lib/res
 
 // Conferência da reserva de um hóspede para a secretária do CRM: o motivo e o que sai estão em
 // lib/reserva-hospede.ts. Mesma chave da ponte (x-crm-amenitiz-key), em tempo constante e
-// fail-closed. POST para o nome e o prédio irem no corpo, nunca na URL nem no log.
+// fail-closed. POST para o nome e o prédio (ou a plataforma e as datas) irem no corpo, nunca na URL
+// nem no log.
 //
 // Lê /bookings/checkin da Amenitiz em janelas de 31 dias, filtra aqui e devolve só a reserva do
 // hóspede. Nada da lista sai desta função, e o log não leva o nome.

@@ -72,6 +72,33 @@ test('nome certo em outro prédio, ou prédio certo com outro nome, não acha na
   assert.equal(reservasDoHospede([sigla], pedido('Maria Souza'), HOJE).length, 1)
 })
 
+test('segunda busca: nome com plataforma e as duas datas, sem o prédio; plataforma ou data diferente não acha', () => {
+  const estadia = (plataforma, entrada, saida) => {
+    const p = lerPedidoDeReserva({ nome: 'Maria Souza', plataforma, entrada, saida })
+    assert.equal(p.ok, true, `${plataforma} ${entrada} ${saida}`)
+    return p
+  }
+  const r = reserva({ rooms: [{ individual_room_id: 'ir-9', individual_room_name: 'Outro Predio 9' }] })
+  assert.equal(reservasDoHospede([r], estadia('airbnb', '2030-03-12', '2030-03-15'), HOJE).length, 1)
+  assert.equal(reservasDoHospede([r], estadia('Airbnb', '2030-03-12', '2030-03-15'), HOJE).length, 1)
+  assert.equal(reservasDoHospede([r], estadia('booking', '2030-03-12', '2030-03-15'), HOJE).length, 0)
+  assert.equal(reservasDoHospede([r], estadia('airbnb', '2030-03-13', '2030-03-15'), HOJE).length, 0)
+  assert.equal(reservasDoHospede([r], estadia('airbnb', '2030-03-12', '2030-03-16'), HOJE).length, 0)
+  // Direta: reserva manual ou do motor, que não é de Airbnb nem de Booking
+  assert.equal(reservasDoHospede([reserva({ source: 'manual' })], estadia('direta', '2030-03-12', '2030-03-15'), HOJE).length, 1)
+  assert.equal(reservasDoHospede([reserva()], estadia('direta', '2030-03-12', '2030-03-15'), HOJE).length, 0)
+  // Nome errado com tudo certo continua sem achar
+  const outro = lerPedidoDeReserva({ nome: 'Joana Pereira', plataforma: 'airbnb', entrada: '2030-03-12', saida: '2030-03-15' })
+  assert.equal(reservasDoHospede([r], outro, HOJE).length, 0)
+  for (const corpo of [
+    { nome: 'Maria Souza', plataforma: 'airbnb' }, { nome: 'Maria Souza', plataforma: 'expedia', entrada: '2030-03-12', saida: '2030-03-15' },
+    { nome: 'Maria Souza', plataforma: 'airbnb', entrada: '12/03/2030', saida: '15/03/2030' },
+    { nome: 'Maria Souza', plataforma: 'airbnb', entrada: '2030-02-30', saida: '2030-03-02' },
+    { nome: 'Maria Souza', plataforma: 'airbnb', entrada: '2030-03-15', saida: '2030-03-12' },
+    { nome: 'Maria', plataforma: 'airbnb', entrada: '2030-03-12', saida: '2030-03-15' },
+  ]) assert.equal(lerPedidoDeReserva(corpo).ok, false, JSON.stringify(corpo))
+})
+
 test('confirmada e modificada valem; cancelada, no-show e reserva que já acabou ficam de fora', () => {
   const p = pedido('Maria Souza')
   assert.deepEqual(reservasDoHospede([reserva({ status: 'cancelled' }), reserva({ booking_id: 2, status: 'no_show' })], p, HOJE), [])
