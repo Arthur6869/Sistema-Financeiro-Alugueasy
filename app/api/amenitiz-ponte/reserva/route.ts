@@ -5,10 +5,10 @@ import { janelasDeBusca, lerPedidoDeReserva, reservasDoHospede } from '@/lib/res
 
 // Conferência da reserva de um hóspede para a secretária do CRM: o motivo e o que sai estão em
 // lib/reserva-hospede.ts. Mesma chave da ponte (x-crm-amenitiz-key), em tempo constante e
-// fail-closed. POST para o nome e o telefone irem no corpo, nunca na URL nem no log.
+// fail-closed. POST para o nome e o prédio irem no corpo, nunca na URL nem no log.
 //
 // Lê /bookings/checkin da Amenitiz em janelas de 31 dias, filtra aqui e devolve só a reserva do
-// hóspede. Nada da lista sai desta função, e o log não leva nome nem telefone.
+// hóspede. Nada da lista sai desta função, e o log não leva o nome.
 
 const TEMPO_LIMITE_MS = 15_000
 export const maxDuration = 30
@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
   try {
     corpo = await request.json()
   } catch {
-    return erro(400, 'Corpo precisa ser JSON com nome e telefone.')
+    return erro(400, 'Corpo precisa ser JSON com nome e prédio.')
   }
   const pedido = lerPedidoDeReserva(corpo)
   if (!pedido.ok) return erro(pedido.status, pedido.erro)

@@ -1,14 +1,15 @@
 // Teste da conferência de reserva do hóspede (lib/reserva-hospede.ts). Roda direto no Node 24:
 //   node --test scripts/testar-reserva-hospede.test.mjs
-// Hóspedes, telefones e unidades fictícios. Nenhuma chamada à Amenitiz.
+// Hóspedes, prédios e unidades fictícios. Nenhuma chamada à Amenitiz.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  lerPedidoDeReserva, reservasDoHospede, janelasDeBusca, mesmoTelefone, mesmoNome, palavrasDoNome,
+  lerPedidoDeReserva, reservasDoHospede, janelasDeBusca, mesmoNome, palavrasDoNome,
   DIAS_ATRAS, DIAS_A_FRENTE,
 } from '../lib/reserva-hospede.ts'
 
 const HOJE = '2030-03-10'
+const PREDIO_TESTE = 'predio\\s*teste|^PT\\b'
 const reserva = (o = {}) => ({
   booking_id: 98765, status: 'confirmed', source: 'airbnb', checkin: '2030-03-12', checkout: '2030-03-15',
   adults: 2, children: 0, total_amount_after_tax: '900.00',
@@ -16,25 +17,27 @@ const reserva = (o = {}) => ({
   rooms: [{ room_id: 'r1', individual_room_id: 'ir-1', individual_room_name: 'Predio Teste - 101', individual_room_number: 101 }],
   ...o,
 })
-const pedido = (nome, telefone) => {
-  const p = lerPedidoDeReserva({ nome, telefone })
-  assert.equal(p.ok, true, `${nome} / ${telefone}`)
+const pedido = (nome, predio = PREDIO_TESTE) => {
+  const p = lerPedidoDeReserva({ nome, predio })
+  assert.equal(p.ok, true, `${nome} / ${predio}`)
   return p
 }
 
-test('pedido: precisa de nome e sobrenome e de 8 a 15 dígitos; o resto é recusado com 400', () => {
+test('pedido: precisa de nome e sobrenome e do padrão do prédio; o resto é recusado com 400', () => {
   for (const corpo of [
-    {}, null, 'texto', { nome: 'Maria', telefone: '00900001111' }, { nome: 'Maria de', telefone: '00900001111' },
-    { nome: 'Maria Souza', telefone: '1234567' }, { nome: 'Maria Souza', telefone: '1'.repeat(16) },
-    { nome: 'M'.repeat(121), telefone: '00900001111' }, { nome: 'Maria Souza', telefone: 900001111 },
+    {}, null, 'texto', { nome: 'Maria', predio: PREDIO_TESTE }, { nome: 'Maria de', predio: PREDIO_TESTE },
+    { nome: 'Maria Souza' }, { nome: 'Maria Souza', predio: '' }, { nome: 'Maria Souza', predio: '   ' },
+    { nome: 'Maria Souza', predio: '(' }, { nome: 'Maria Souza', predio: '.*' }, { nome: 'Maria Souza', predio: 'x|' },
+    { nome: 'Maria Souza', predio: 'p'.repeat(401) }, { nome: 'M'.repeat(121), predio: PREDIO_TESTE },
+    { nome: 'Maria Souza', predio: 101 }, { nome: 'Maria Souza', telefone: '00900001111' },
   ]) {
     const p = lerPedidoDeReserva(corpo)
     assert.equal(p.ok, false, JSON.stringify(corpo))
     assert.equal(p.status, 400)
   }
-  assert.deepEqual(lerPedidoDeReserva({ nome: '  Maria  Clara de Souza ', telefone: '(00) 90000-1111' }), {
-    ok: true, nome: ['maria', 'clara', 'souza'], telefone: '00900001111',
-  })
+  const p = lerPedidoDeReserva({ nome: '  Maria  Clara de Souza ', predio: PREDIO_TESTE })
+  assert.equal(p.ok, true)
+  assert.deepEqual(p.nome, ['maria', 'clara', 'souza'])
 })
 
 test('nome: sem acento, sem partículas e sem iniciais; duas palavras em comum, em qualquer ordem', () => {
@@ -43,38 +46,36 @@ test('nome: sem acento, sem partículas e sem iniciais; duas palavras em comum, 
   assert.equal(mesmoNome(['souza', 'maria'], palavrasDoNome('Maria Clara Souza Lima')), true)
   assert.equal(mesmoNome(['maria', 'oliveira'], palavrasDoNome('Maria Clara Souza Lima')), false)
   assert.equal(mesmoNome(['ana', 'souza'], palavrasDoNome('Maria Clara Souza Lima')), false)
-  // Airbnb com "Ana S.": sobra uma palavra no titular, e ela tem de estar no que foi digitado
-  assert.equal(mesmoNome(['ana', 'silva'], palavrasDoNome('Ana S.')), true)
-  assert.equal(mesmoNome(['bia', 'silva'], palavrasDoNome('Ana S.')), false)
-  assert.equal(mesmoNome(['ana'], palavrasDoNome('Ana S.')), false) // uma palavra só nunca basta
+  // Airbnb com "Ana S.": sobra uma palavra no titular, e uma palavra só nunca confere
+  assert.equal(mesmoNome(['ana', 'silva'], palavrasDoNome('Ana S.')), false)
+  assert.equal(mesmoNome(['ana'], palavrasDoNome('Ana Silva')), false)
 })
 
-test('telefone: os 8 últimos dígitos decidem; com ou sem DDI e nono dígito', () => {
-  assert.equal(mesmoTelefone('+55 00 90000-1111', '00900001111'), true)
-  assert.equal(mesmoTelefone('+55 00 90000-1111', '(00) 0000-1111'), true) // sem o nono dígito
-  assert.equal(mesmoTelefone('+55 00 90000-1111', '00900001112'), false)
-  assert.equal(mesmoTelefone('', '00900001111'), false)
-  assert.equal(mesmoTelefone('0001111', '0001111'), false)
-})
-
-test('acha a reserva quando nome E telefone batem, e devolve só datas, plataforma, pessoas e unidade', () => {
-  const achadas = reservasDoHospede([reserva()], pedido('Maria Souza', '00 90000-1111'), HOJE)
+test('acha a reserva quando o nome bate e a unidade é do prédio; devolve só datas, plataforma, pessoas e unidade', () => {
+  const achadas = reservasDoHospede([reserva()], pedido('Maria Souza'), HOJE)
   assert.deepEqual(achadas, [{
     checkin: '2030-03-12', checkout: '2030-03-15', plataforma: 'Airbnb', hospedes: 2,
     quartos: [{ id: 'ir-1', nome: 'Predio Teste - 101' }],
   }])
   const texto = JSON.stringify(achadas)
   for (const proibido of ['maria@', '1111', 'Lima', '900.00', '98765']) assert.equal(texto.includes(proibido), false, proibido)
+  // Reserva do Airbnb chega sem telefone: o prédio basta junto com o nome
+  const semTelefone = reserva({ booker: { first_name: 'Maria Clara', last_name: 'Souza Lima', language: 'pt' } })
+  assert.equal(reservasDoHospede([semTelefone], pedido('Maria Souza'), HOJE).length, 1)
 })
 
-test('nome certo com telefone errado, ou telefone certo com nome errado, não acha nada', () => {
-  assert.deepEqual(reservasDoHospede([reserva()], pedido('Maria Souza', '00 90000-2222'), HOJE), [])
-  assert.deepEqual(reservasDoHospede([reserva()], pedido('Joana Pereira', '00 90000-1111'), HOJE), [])
+test('nome certo em outro prédio, ou prédio certo com outro nome, não acha nada', () => {
+  assert.deepEqual(reservasDoHospede([reserva()], pedido('Maria Souza', 'outro\\s*predio'), HOJE), [])
+  assert.deepEqual(reservasDoHospede([reserva()], pedido('Joana Pereira'), HOJE), [])
+  // O padrão vale para o nome da unidade, com sigla: "PT 202" é do Prédio Teste
+  const sigla = reserva({ rooms: [{ individual_room_id: 'ir-2', individual_room_name: 'PT 202' }] })
+  assert.equal(reservasDoHospede([sigla], pedido('Maria Souza'), HOJE).length, 1)
 })
 
-test('cancelada, no-show e reserva que já acabou ficam de fora; o dia do checkout ainda vale', () => {
-  const p = pedido('Maria Souza', '00900001111')
+test('confirmada e modificada valem; cancelada, no-show e reserva que já acabou ficam de fora', () => {
+  const p = pedido('Maria Souza')
   assert.deepEqual(reservasDoHospede([reserva({ status: 'cancelled' }), reserva({ booking_id: 2, status: 'no_show' })], p, HOJE), [])
+  assert.equal(reservasDoHospede([reserva({ status: 'modified' })], p, HOJE).length, 1)
   assert.deepEqual(reservasDoHospede([reserva({ checkin: '2030-03-01', checkout: '2030-03-09' })], p, HOJE), [])
   assert.equal(reservasDoHospede([reserva({ checkin: '2030-03-05', checkout: HOJE })], p, HOJE).length, 1)
 })
@@ -87,7 +88,7 @@ test('várias reservas do mesmo hóspede: em ordem de chegada, sem repetir, no m
     reserva({ booking_id: 3, checkin: '2030-03-20', checkout: '2030-03-22' }),
     reserva({ booking_id: 6, checkin: '2030-06-01', checkout: '2030-06-03' }),
   ]
-  const achadas = reservasDoHospede(lista, pedido('Souza Maria', '+55 00 90000-1111'), HOJE)
+  const achadas = reservasDoHospede(lista, pedido('Souza Maria'), HOJE)
   assert.deepEqual(achadas.map((r) => r.checkin), ['2030-03-20', '2030-04-01', '2030-05-01'])
   assert.deepEqual(achadas.map((r) => r.plataforma), ['Airbnb', null, 'Booking'])
 })
